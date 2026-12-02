@@ -85,18 +85,9 @@ impl ImageLocationView {
     pub fn set_metadata(&self, metadata: &Metadata) {
         self.set_gps_date_stamp(metadata.gps_date_stamp().unwrap_or_default());
         self.set_gps_time_stamp(metadata.gps_time_stamp().unwrap_or_default());
-
-        if let Some(gps_latitude) = metadata.gps_latitude() {
-            self.set_gps_latitude(gps_latitude);
-        }
-
-        if let Some(gps_longitude) = metadata.gps_longitude() {
-            self.set_gps_longitude(gps_longitude);
-        }
-
-        if let Some(gps_altitude) = metadata.gps_altitude() {
-            self.set_gps_altitude(gps_altitude);
-        }
+        self.set_gps_latitude(metadata.gps_latitude().unwrap_or_default());
+        self.set_gps_longitude(metadata.gps_longitude().unwrap_or_default());
+        self.set_gps_altitude(metadata.gps_altitude().unwrap_or_default());
     }
 
     pub fn collect_changes(&self) -> MetadataChanges {

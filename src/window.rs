@@ -301,8 +301,10 @@ impl AppWindow {
                 let changes = image_metadata_view.collect_changes();
 
                 std::thread::spawn(move || {
-                    let result = ExifService::new(&path).apply(&changes);
-                    sender.send_blocking(result).ok();
+                    if !changes.entries().is_empty() {
+                        let result = ExifService::new(&path).apply(&changes);
+                        sender.send_blocking(result).ok();
+                    }
                 });
 
                 glib::spawn_future_local(clone!(

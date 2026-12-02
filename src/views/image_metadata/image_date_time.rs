@@ -248,17 +248,22 @@ impl ImageDateTimeView {
         self.set_date_time_original(metadata.date_time_original().unwrap_or_default());
         self.set_create_date(metadata.create_date().unwrap_or_default());
 
-        // TODO: fix don't reload on new images
         if let Some(sub_sec_time) = metadata.sub_sec_time() {
             self.set_sub_sec_time(&sub_sec_time.to_string());
+        } else {
+            self.set_sub_sec_time("");
         }
 
         if let Some(sub_sec_time_original) = metadata.sub_sec_time_original() {
             self.set_sub_sec_time_original(&sub_sec_time_original.to_string());
+        } else {
+            self.set_sub_sec_time_original("");
         }
 
         if let Some(sub_sec_time_digitized) = metadata.sub_sec_time_digitized() {
             self.set_sub_sec_time_digitized(&sub_sec_time_digitized.to_string());
+        } else {
+            self.set_sub_sec_time_digitized("");
         }
 
         self.set_offset_time(metadata.offset_time().unwrap_or_default());
