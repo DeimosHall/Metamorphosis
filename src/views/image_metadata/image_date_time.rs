@@ -248,6 +248,7 @@ impl ImageDateTimeView {
         self.set_date_time_original(metadata.date_time_original().unwrap_or_default());
         self.set_create_date(metadata.create_date().unwrap_or_default());
 
+        // TODO: fix don't reload on new images
         if let Some(sub_sec_time) = metadata.sub_sec_time() {
             self.set_sub_sec_time(&sub_sec_time.to_string());
         }

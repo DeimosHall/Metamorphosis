@@ -314,6 +314,7 @@ impl AppWindow {
                         let result = receiver.recv().await;
 
                         match result {
+                            // TODO: Handle ExifToolError
                             Ok(_) => {
                                 if false {
                                     win.set_convert_progress(1, 1);
@@ -329,6 +330,7 @@ impl AppWindow {
                                 }
                                 win.show_toast(&gettext("Changes applied"));
                             }
+                            // RecvError, not ExifToolError
                             Err(error) => {
                                 // TODO: use the right dialog
                                 win.show_toast(&format!("{}", error));
