@@ -1,8 +1,7 @@
-use exiftool::ExifToolError;
 use gtk::{glib, prelude::*, subclass::prelude::*};
 
 use crate::{
-    models::metadata::Metadata, services::exiftool::ExifService,
+    models::metadata::{Metadata, changes::MetadataChanges},
     views::image_metadata::text_field_accesors,
 };
 
@@ -100,15 +99,12 @@ impl ImageLocationView {
         }
     }
 
-    pub fn save_changes(&self, path: &str) -> Result<(), ExifToolError> {
-        let exif = ExifService::new(path);
-
-        exif.set_gps_date_stamp(self.gps_date_stamp().as_str())?;
-        exif.set_gps_time_stamp(self.gps_time_stamp().as_str())?;
-        exif.set_gps_latitude(self.gps_latitude().as_str())?;
-        exif.set_gps_longitude(self.gps_longitude().as_str())?;
-        exif.set_gps_altitude(self.gps_altitude().as_str())?;
-
-        Ok(())
+    pub fn collect_changes(&self) -> MetadataChanges {
+        MetadataChanges::default()
+            .set("GPSDATESTAMP".into(), self.gps_date_stamp())
+            .set("GPSTIMESTAMP".into(), self.gps_time_stamp())
+            .set("GPSLATITUDE".into(), self.gps_latitude())
+            .set("GPSLONGITUDE".into(), self.gps_longitude())
+            .set("GPSALTITUDE".into(), self.gps_altitude())
     }
 }

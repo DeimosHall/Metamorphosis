@@ -1,11 +1,13 @@
-use exiftool::ExifToolError;
 use glib::{object::ObjectExt, subclass::types::ObjectSubclassIsExt};
 use gtk::{glib, prelude::ButtonExt};
 use log::{error, warn};
 
 use crate::{
     components::image_thumbnail::ImageThumbnail,
-    models::{input_file::InputFile, metadata::Metadata},
+    models::{
+        input_file::InputFile,
+        metadata::{Metadata, changes::MetadataChanges},
+    },
 };
 
 mod image_camera_lens;
@@ -187,13 +189,14 @@ impl ImageMetadataView {
         self.imp().image_details_view.set_metadata(metadata);
     }
 
-    /// Take the values from the UI fields and apply them to a file
-    pub fn save_changes(&self, path: &str) -> Result<(), ExifToolError> {
-        self.imp().image_date_time_view.save_changes(path)?;
-        self.imp().image_location_view.save_changes(path)?;
-        self.imp().image_camera_lens_view.save_changes(path)?;
-        self.imp().image_details_view.save_changes(path)?;
-        Ok(())
+    /// Returns all the changes from all the UI tabs
+    pub fn collect_changes(&self) -> MetadataChanges {
+        self.imp()
+            .image_date_time_view
+            .collect_changes()
+            .merge(self.imp().image_location_view.collect_changes())
+            .merge(self.imp().image_camera_lens_view.collect_changes())
+            .merge(self.imp().image_details_view.collect_changes())
     }
 }
 
@@ -209,8 +212,8 @@ impl ImageMetadataView {
 /// Expands to:
 ///
 /// ```
-/// pub fn create_date(&self) -> GString {
-///     self.imp().create_date_entry.text()
+/// pub fn create_date(&self) -> String {
+///     self.imp().create_date_entry.text().into()
 /// }
 ///
 /// pub fn set_create_date(&self, create_date: &str) {
@@ -221,8 +224,8 @@ macro_rules! text_field_accesors {
     ($($field:ident => $child:ident),+ $(,)?) => {
         pastey::paste! {
             $(
-                pub fn $field(&self) -> glib::GString {
-                    self.imp().$child.text()
+                pub fn $field(&self) -> String {
+                    self.imp().$child.text().into()
                 }
 
                 pub fn [<set_ $field>](&self, value: &str) {

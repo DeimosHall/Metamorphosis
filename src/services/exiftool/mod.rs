@@ -2,12 +2,7 @@ use std::{path::Path, sync::LazyLock};
 
 use exiftool::{ExifTool, ExifToolError};
 
-use crate::models::metadata::Metadata;
-
-mod camera_lens;
-mod date_time;
-mod details;
-mod location;
+use crate::models::metadata::{Metadata, changes::MetadataChanges};
 
 /// Sandboxed path inside flatpak
 static EXIFTOOL_PATH: &str = "/app/exiftool";
@@ -30,28 +25,32 @@ impl<'a> ExifService<'a> {
         }
     }
 
-    /// Writes a value to a tag
-    fn write_tag(&self, tag: &str, value: &str) -> Result<(), ExifToolError> {
-        EXIFTOOL.write_tag(self.path, tag, value, &["-overwrite_original"])
-    }
-
     /// Returns all the metadata fields
     pub fn read_all(&self) -> Result<Metadata, ExifToolError> {
         // EXIFTOOL.read_metadata(self.path, &["-n"])
         EXIFTOOL.read_metadata(self.path, &[])
     }
-}
 
-macro_rules! exif_tag {
-    ($($field:ident => $tag:literal),+ $(,)?) => {
-        pastey::paste! {
-            $(
-                pub fn [<set_ $field>](&self, value: &str) -> Result<(), ExifToolError> {
-                    self.write_tag($tag, value)
-                }
-            )+
+    pub fn apply(&self, changes: &MetadataChanges) -> Result<(), ExifToolError> {
+        // Implementation details borrowed from `write_tag`
+
+        // Vec<String> first to avoid lifetime issues
+        let mut args: Vec<String> = Vec::new();
+
+        for change in changes.entries() {
+            let (tag, value) = change;
+            args.push(format!("-{tag}={value}"));
         }
-    };
-}
 
-pub(crate) use exif_tag;
+        // Convert to Vec<&str> because is what `execute_raw` expects
+        let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+
+        args.push("-overwrite_original");
+        let path = self.path.to_string_lossy();
+        args.push(path.as_ref());
+
+        EXIFTOOL.execute_raw(&args)?;
+
+        Ok(())
+    }
+}

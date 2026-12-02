@@ -284,7 +284,6 @@ impl AppWindow {
             }
         ));
 
-        // TODO: check why going though here takes much time
         image_metadata_view.clone().set_on_save(clone!(
             #[weak(rename_to=win)]
             self,
@@ -293,32 +292,30 @@ impl AppWindow {
 
                 // Disable loading screen by now
                 // TODO: implement it after batch processing
-                if true {
+                if false {
                     win.switch_to_stack_applying();
                     win.set_convert_progress(0, 1);
                 }
 
-                // let (sender, receiver) = async_channel::bounded(1);
+                let (sender, receiver) = async_channel::bounded(1);
+                let changes = image_metadata_view.collect_changes();
 
-                // std::thread::spawn(move || {
-                //     let result = image_metadata_view.save_changes(path.as_str());
-                //     sender.send_blocking(result).ok();
-                // });
+                std::thread::spawn(move || {
+                    let result = ExifService::new(&path).apply(&changes);
+                    sender.send_blocking(result).ok();
+                });
 
                 glib::spawn_future_local(clone!(
                     #[weak(rename_to=win)]
                     win,
                     #[strong]
                     image_metadata_view,
-                    #[strong]
-                    path,
                     async move {
-                        // let result = receiver.recv().await;
-                        let result = image_metadata_view.save_changes(path.as_str());
+                        let result = receiver.recv().await;
 
                         match result {
                             Ok(_) => {
-                                if true {
+                                if false {
                                     win.set_convert_progress(1, 1);
                                     win.switch_to_stack_apply();
                                 }
@@ -487,9 +484,11 @@ impl AppWindow {
 
         let _ = fdlimit::raise_fd_limit();
 
+        // Schedules a Future on the GTK main thread and returns immediately
         glib::spawn_future_local(clone!(
             #[weak(rename_to=this)]
             self,
+            // Future handled by the main thread
             async move {
                 this.load_metadata().await;
                 this.load_pixbuf();

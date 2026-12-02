@@ -1,4 +1,3 @@
-use exiftool::ExifToolError;
 use gtk::{glib, prelude::*, subclass::prelude::*};
 
 use adw::subclass::bin::BinImpl;
@@ -6,7 +5,7 @@ use derivative::Derivative;
 use gtk_macros::CompositeTemplate;
 
 use crate::{
-    models::metadata::Metadata, services::exiftool::ExifService,
+    models::metadata::{Metadata, changes::MetadataChanges},
     views::image_metadata::text_field_accesors,
 };
 
@@ -171,34 +170,32 @@ impl ImageCameraLensView {
         self.set_white_balance(&Self::as_text(metadata.white_balance()));
     }
 
-    pub fn save_changes(&self, path: &str) -> Result<(), ExifToolError> {
-        let exif = ExifService::new(path);
-
-        exif.set_make(self.make().as_str())?;
-        exif.set_model(self.model().as_str())?;
-        exif.set_serial_number(self.serial_number().as_str())?;
-        exif.set_owner_name(self.owner_name().as_str())?;
-        exif.set_camera_serial_number(self.camera_serial_number().as_str())?;
-        exif.set_camera_firmware(self.camera_firmware().as_str())?;
-        exif.set_camera_label(self.camera_label().as_str())?;
-        exif.set_image_unique_id(self.image_unique_id().as_str())?;
-
-        exif.set_lens_make(self.lens_make().as_str())?;
-        exif.set_lens_model(self.lens_model().as_str())?;
-        exif.set_lens_serial_number(self.lens_serial_number().as_str())?;
-        exif.set_lens_info(self.lens_info().as_str())?;
-        exif.set_max_aperture_value(self.max_aperture_value().as_str())?;
-
-        exif.set_exposure_time(self.exposure_time().as_str())?;
-        exif.set_fnumber(self.fnumber().as_str())?;
-        exif.set_exposure_program(self.exposure_program().as_str())?;
-        exif.set_iso(self.iso().as_str())?;
-        exif.set_focal_length(self.focal_length().as_str())?;
-        exif.set_exposure_compensation(self.exposure_compensation().as_str())?;
-        exif.set_metering_mode(self.metering_mode().as_str())?;
-        exif.set_flash(self.flash().as_str())?;
-        exif.set_white_balance(self.white_balance().as_str())?;
-
-        Ok(())
+    pub fn collect_changes(&self) -> MetadataChanges {
+        MetadataChanges::default()
+            // Device
+            .set("Make".into(), self.make())
+            .set("Model".into(), self.model())
+            .set("SerialNumber".into(), self.serial_number())
+            .set("OwnerName".into(), self.owner_name())
+            .set("CameraSerialNumber".into(), self.camera_serial_number())
+            .set("CameraFirmware".into(), self.camera_firmware())
+            .set("CameraLabel".into(), self.camera_label())
+            .set("ImageUniqueID".into(), self.image_unique_id())
+            // Lens
+            .set("LensMake".into(), self.lens_make())
+            .set("LensModel".into(), self.lens_model())
+            .set("LensSerialNumber".into(), self.lens_serial_number())
+            .set("LensInfo".into(), self.lens_info())
+            .set("MaxApertureValue".into(), self.max_aperture_value())
+            // Exposure Settings
+            .set("ExposureTime".into(), self.exposure_time())
+            .set("FNumber".into(), self.fnumber())
+            .set("ExposureProgram".into(), self.exposure_program())
+            .set("ISO".into(), self.iso())
+            .set("FocalLength".into(), self.focal_length())
+            .set("ExposureCompensation".into(), self.exposure_compensation())
+            .set("MeteringMode".into(), self.metering_mode())
+            .set("Flash".into(), self.flash())
+            .set("WhiteBalance".into(), self.white_balance())
     }
 }
