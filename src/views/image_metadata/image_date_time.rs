@@ -179,7 +179,7 @@ impl ImageDateTimeView {
         self.setup_timezone_combo();
     }
 
-    /// Returns the timezone value from the list
+    /// Returns the selected timezone value from the combo list
     /// Should always be a valid value
     pub fn timezone(&self) -> Option<String> {
         let index = self.timezone_combo().selected();
@@ -198,14 +198,17 @@ impl ImageDateTimeView {
     /// Valid -> One from the list
     /// Invalid -> "Invalid"
     pub fn set_timezone(&self, timezone: &str) {
-        debug!("Setting time zone: {}", timezone);
+        debug!("Setting time zone: '{}'", timezone);
+
+        // If the dynamic "Invalid" option was added, remove it
         self.remove_invalid_timezone_option();
 
         if timezone.is_empty() {
             debug!("No time zone in metadata");
-            let none_position = self.imp().timezone_options.find("None");
+            let none_position = 0;
             self.timezone_combo().set_subtitle("");
             self.timezone_combo().set_selected(none_position);
+            debug!("Set to '{}'", self.timezone().unwrap_or_default());
             return;
         }
 
