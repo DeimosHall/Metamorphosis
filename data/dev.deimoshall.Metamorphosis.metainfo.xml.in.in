@@ -107,6 +107,16 @@
     <content_rating type="oars-1.1" />
 
   <releases>
+      <release version="0.7.1" date="2026-12-04">
+          <description>
+              <p>Performance improvements and bug fixes</p>
+              <ul>
+                  <li>Fix application frezzes when applying changes</li>
+                  <li>Fix set timezone to none only works in English</li>
+                  <li>Fix do not clean all the fields after loading different images</li>
+              </ul>
+          </description>
+      </release>
       <release version="0.7.0" date="2026-10-28">
           <description>
               <p>Performance improvements and new fields to edit</p>

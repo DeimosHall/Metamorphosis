@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
+pub mod changes;
 mod image;
 
 #[derive(Debug, Deserialize, Clone)]

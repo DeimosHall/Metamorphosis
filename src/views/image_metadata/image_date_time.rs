@@ -1,5 +1,4 @@
 use gettextrs::gettext;
-use glib::GString;
 use gtk::{INVALID_LIST_POSITION, StringList, glib, prelude::*, subclass::prelude::*};
 
 use adw::{
@@ -7,13 +6,15 @@ use adw::{
     subclass::bin::BinImpl,
 };
 use derivative::Derivative;
-use exiftool::ExifToolError;
 use gtk_macros::CompositeTemplate;
+use jiff::{Unit, Zoned};
 use log::{debug, error};
 
 use crate::{
-    models::{metadata::Metadata, timezone::TIMEZONES},
-    services::exiftool::ExifService,
+    models::{
+        metadata::{Metadata, changes::MetadataChanges},
+        timezone::TIMEZONES,
+    },
     views::image_metadata::text_field_accesors,
 };
 
@@ -178,17 +179,17 @@ impl ImageDateTimeView {
         self.setup_timezone_combo();
     }
 
-    /// Returns the timezone value from the list
+    /// Returns the selected timezone value from the combo list
     /// Should always be a valid value
-    pub fn timezone(&self) -> GString {
+    pub fn timezone(&self) -> Option<String> {
         let index = self.timezone_combo().selected();
 
         if let Some(timezone) = self.timezone_options().string(index) {
-            return timezone;
+            return Some(timezone.to_string());
         }
 
         error!("Error getting timezone. Index {} out of bounds!", index);
-        GString::new()
+        None
     }
 
     /// Sets the time zone value in the combo row
@@ -197,14 +198,17 @@ impl ImageDateTimeView {
     /// Valid -> One from the list
     /// Invalid -> "Invalid"
     pub fn set_timezone(&self, timezone: &str) {
-        debug!("Setting time zone: {}", timezone);
+        debug!("Setting time zone: '{}'", timezone);
+
+        // If the dynamic "Invalid" option was added, remove it
         self.remove_invalid_timezone_option();
 
         if timezone.is_empty() {
             debug!("No time zone in metadata");
-            let none_position = self.imp().timezone_options.find("None");
+            let none_position = 0;
             self.timezone_combo().set_subtitle("");
             self.timezone_combo().set_selected(none_position);
+            debug!("Set to '{}'", self.timezone().unwrap_or_default());
             return;
         }
 
@@ -249,14 +253,20 @@ impl ImageDateTimeView {
 
         if let Some(sub_sec_time) = metadata.sub_sec_time() {
             self.set_sub_sec_time(&sub_sec_time.to_string());
+        } else {
+            self.set_sub_sec_time("");
         }
 
         if let Some(sub_sec_time_original) = metadata.sub_sec_time_original() {
             self.set_sub_sec_time_original(&sub_sec_time_original.to_string());
+        } else {
+            self.set_sub_sec_time_original("");
         }
 
         if let Some(sub_sec_time_digitized) = metadata.sub_sec_time_digitized() {
             self.set_sub_sec_time_digitized(&sub_sec_time_digitized.to_string());
+        } else {
+            self.set_sub_sec_time_digitized("");
         }
 
         self.set_offset_time(metadata.offset_time().unwrap_or_default());
@@ -264,31 +274,46 @@ impl ImageDateTimeView {
         self.set_offset_time_digitized(metadata.offset_time_digitized().unwrap_or_default());
     }
 
-    /// Take the values from the UI fields and apply them to a file
-    pub fn save_changes(&self, path: &str) -> Result<(), ExifToolError> {
-        let exif = ExifService::new(path);
-
+    pub fn collect_changes(&self) -> MetadataChanges {
         if !self.imp().advanced_options_switch.is_active() {
             let date = self.creation_date();
             let time = self.creation_time();
             let date_time = ImageDateTimeView::join_date_time(date.as_str(), time.as_str());
-            let offset = self.timezone();
 
-            exif.set_all_dates(date_time.as_str())?;
-            exif.set_all_offset_times(offset.as_str())?;
+            let now = Zoned::now().round(Unit::Second).expect("Should return now");
+            let current_date = now.date().to_string().replace("-", ":");
+            let current_time = now.time();
+            let today = format!("{} {}", current_date, current_time);
+
+            let local_offset = now.offset().to_string();
+
+            // Append ":00" if for example, the given value is like "+05"
+            let local_offset = if local_offset.len() <= 3 {
+                format!("{}:00", local_offset)
+            } else {
+                local_offset
+            };
+
+            let selected_offset = self.timezone().unwrap_or_default();
+
+            MetadataChanges::default()
+                .set("AllDates".into(), date_time)
+                .set("ModifyDate".into(), today) // Override with now after AllDates
+                .set("OffsetTime".into(), local_offset)
+                .set("OffsetTimeOriginal".into(), selected_offset.clone())
+                .set("OffsetTimeDigitized".into(), selected_offset)
         } else {
-            exif.set_modify_date(self.modify_date().as_str())?;
-            exif.set_date_time_original(self.date_time_original().as_str())?;
-            exif.set_create_date(self.create_date().as_str())?;
-            exif.set_sub_sec_time(self.sub_sec_time().as_str())?;
-            exif.set_sub_sec_time_original(self.sub_sec_time_original().as_str())?;
-            exif.set_sub_sec_time_digitized(self.sub_sec_time_digitized().as_str())?;
-            exif.set_offset_time(self.offset_time().as_str())?;
-            exif.set_offset_time_original(self.offset_time_original().as_str())?;
-            exif.set_offset_time_digitized(self.offset_time_digitized().as_str())?;
+            MetadataChanges::default()
+                .set("ModifyDate".into(), self.modify_date())
+                .set("DateTimeOriginal".into(), self.date_time_original())
+                .set("CreateDate".into(), self.create_date())
+                .set("SubSecTime".into(), self.sub_sec_time())
+                .set("SubSecTimeOriginal".into(), self.sub_sec_time_original())
+                .set("SubSecTimeDigitized".into(), self.sub_sec_time_digitized())
+                .set("OffsetTime".into(), self.offset_time())
+                .set("OffsetTimeOriginal".into(), self.offset_time_original())
+                .set("OffsetTimeDigitized".into(), self.offset_time_digitized())
         }
-
-        Ok(())
     }
 }
 

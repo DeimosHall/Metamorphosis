@@ -1,8 +1,7 @@
-use exiftool::ExifToolError;
 use gtk::{glib, prelude::*, subclass::prelude::*};
 
 use crate::{
-    models::metadata::Metadata, services::exiftool::ExifService,
+    models::metadata::{Metadata, changes::MetadataChanges},
     views::image_metadata::text_field_accesors,
 };
 
@@ -75,15 +74,12 @@ impl ImageDetailsView {
         self.set_artist(metadata.artist().unwrap_or_default());
     }
 
-    /// Take the values from the UI fields and apply them to a file
-    pub fn save_changes(&self, path: &str) -> Result<(), ExifToolError> {
-        let exif = ExifService::new(path);
+    pub fn collect_changes(&self) -> MetadataChanges {
+        let software = format!("Metamorphosis {}", env!("CARGO_PKG_VERSION"));
 
-        exif.set_image_description(self.image_description().as_str())?;
-        exif.set_artist(self.artist().as_str())?;
-        // TODO: Let the user configure the software name
-        exif.set_software()?;
-
-        Ok(())
+        MetadataChanges::default()
+            .set(String::from("ImageDescription"), self.image_description())
+            .set(String::from("Artist"), self.artist())
+            .set(String::from("ProcessingSoftware"), software)
     }
 }
